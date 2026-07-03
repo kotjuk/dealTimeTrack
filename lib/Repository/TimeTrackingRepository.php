@@ -311,26 +311,75 @@ class TimeTrackingRepository
         $dataClass = $this->getDataClass();
 
         $seconds = 0;
-        $closedDeals = [];
+        $dealIds = [];
         $rows = $dataClass::getList([
             'filter' => [
                 '=UF_EMPLOYEE_ID' => $employeeId,
                 '=UF_MONTH_KEY' => $monthKey,
                 '=UF_SOURCE' => 'writeoff',
             ],
-            'select' => ['UF_SECONDS', 'UF_DEAL_ID', 'UF_IS_CLOSED'],
+            'select' => ['UF_SECONDS', 'UF_DEAL_ID'],
         ]);
         while ($row = $rows->fetch()) {
             $seconds += (int)$row['UF_SECONDS'];
-            if (!empty($row['UF_IS_CLOSED'])) {
-                $closedDeals[(int)$row['UF_DEAL_ID']] = true;
+            $dealId = (int)($row['UF_DEAL_ID'] ?? 0);
+            if ($dealId > 0) {
+                $dealIds[$dealId] = true;
+            }
+        }
+
+        $successfulDeals = [];
+        $failedDeals = [];
+        foreach (array_keys($dealIds) as $dealId) {
+            $state = $this->getDealCloseState((int)$dealId);
+            if ($state === 'success') {
+                $successfulDeals[(int)$dealId] = true;
+            } elseif ($state === 'failed') {
+                $failedDeals[(int)$dealId] = true;
             }
         }
 
         return [
             'hours' => round($seconds / 3600, 2),
-            'closed_deals' => count($closedDeals),
+            'successful_deals' => count($successfulDeals),
+            'failed_deals' => count($failedDeals),
+            'closed_deals' => count($successfulDeals) + count($failedDeals),
         ];
+    }
+
+    private function getDealCloseState(int $dealId): string
+    {
+        if ($dealId <= 0) {
+            return '';
+        }
+
+        if (Loader::includeModule('crm') && class_exists('\CCrmDeal')) {
+            $deal = \CCrmDeal::GetByID($dealId, false);
+            if (is_array($deal)) {
+                $semantic = (string)($deal['STAGE_SEMANTIC_ID'] ?? '');
+                if ($semantic === 'S') {
+                    return 'success';
+                }
+                if ($semantic === 'F') {
+                    return 'failed';
+                }
+            }
+        }
+
+        $row = $this->getDealRow($dealId);
+        if (!$row || empty($row['UF_IS_CLOSED'])) {
+            return '';
+        }
+
+        $stage = function_exists('mb_strtolower')
+            ? mb_strtolower((string)($row['UF_DEAL_STAGE'] ?? ''))
+            : strtolower((string)($row['UF_DEAL_STAGE'] ?? ''));
+
+        if (strpos($stage, 'провал') !== false || strpos($stage, 'проиг') !== false || strpos($stage, 'fail') !== false || strpos($stage, 'lost') !== false) {
+            return 'failed';
+        }
+
+        return 'success';
     }
 
     public function getEmployeeIds(): array

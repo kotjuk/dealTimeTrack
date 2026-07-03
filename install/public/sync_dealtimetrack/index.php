@@ -277,8 +277,17 @@ $exportUrl = '?' . http_build_query($exportParams);
         background: #fff;
     }
     .sync-dtt-stat strong { display: block; margin-top: 4px; font-size: 18px; }
-    .sync-dtt-table-wrap { overflow-x: auto; }
-    .sync-dtt-table { width: 100%; border-collapse: collapse; background: #fff; }
+    .sync-dtt-table-wrap {
+        width: 100%;
+        overflow-x: hidden;
+        overflow-y: visible;
+    }
+    .sync-dtt-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        background: #fff;
+    }
     .sync-dtt-table th, .sync-dtt-table td {
         padding: 10px;
         border: 1px solid #e3e8ee;
@@ -286,6 +295,28 @@ $exportUrl = '?' . http_build_query($exportParams);
         vertical-align: top;
     }
     .sync-dtt-table th { background: #f4f7f9; color: #525c69; }
+    .sync-dtt-table-id { width: 7%; }
+    .sync-dtt-table-deal { width: 22%; }
+    .sync-dtt-table-amount { width: 10%; }
+    .sync-dtt-table-hours { width: 9%; }
+    .sync-dtt-table-employees { width: 17%; }
+    .sync-dtt-table-stage { width: 12%; }
+    .sync-dtt-table-comments { width: 23%; }
+    .sync-dtt-cell-scroll {
+        box-sizing: border-box;
+        max-height: 86px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        line-height: 1.45;
+    }
+    .sync-dtt-cell-scroll--large { max-height: 124px; }
+    .sync-dtt-cell-scroll::-webkit-scrollbar { width: 7px; }
+    .sync-dtt-cell-scroll::-webkit-scrollbar-thumb { background: #c5ced8; border-radius: 6px; }
+    .sync-dtt-cell-scroll::-webkit-scrollbar-track { background: #f3f6f8; }
     .sync-dtt-deal-link { color: #2067b0; text-decoration: none; }
     .sync-dtt-deal-link:hover { text-decoration: underline; }
     .sync-dtt-muted { color: #7a8490; font-size: 12px; }
@@ -338,14 +369,27 @@ $exportUrl = '?' . http_build_query($exportParams);
                 <strong><?= number_format((float)$stats['hours'], 2, '.', ' ') ?></strong>
             </div>
             <div class="sync-dtt-stat">
-                Закрытых сделок за месяц
-                <strong><?= (int)$stats['closed_deals'] ?></strong>
+                Успешно закрытых сделок за месяц
+                <strong><?= (int)($stats['successful_deals'] ?? 0) ?></strong>
+            </div>
+            <div class="sync-dtt-stat">
+                Провалено сделок за месяц
+                <strong><?= (int)($stats['failed_deals'] ?? 0) ?></strong>
             </div>
         </div>
     <?php endif; ?>
 
     <div class="sync-dtt-table-wrap">
         <table class="sync-dtt-table">
+            <colgroup>
+                <col class="sync-dtt-table-id">
+                <col class="sync-dtt-table-deal">
+                <col class="sync-dtt-table-amount">
+                <col class="sync-dtt-table-hours">
+                <col class="sync-dtt-table-employees">
+                <col class="sync-dtt-table-stage">
+                <col class="sync-dtt-table-comments">
+            </colgroup>
             <thead>
                 <tr>
                     <th>ID сделки</th>
@@ -368,15 +412,17 @@ $exportUrl = '?' . http_build_query($exportParams);
                 <tr>
                     <td><?= $currentDealId ?></td>
                     <td>
-                        <a class="sync-dtt-deal-link" href="<?= htmlspecialcharsbx(sync_dealtimetrack_public_get_deal_url($currentDealId)) ?>" target="_blank">
-                            <?= htmlspecialcharsbx((string)$row['UF_DEAL_TITLE']) ?>
-                        </a>
+                        <div class="sync-dtt-cell-scroll sync-dtt-cell-scroll--large">
+                            <a class="sync-dtt-deal-link" href="<?= htmlspecialcharsbx(sync_dealtimetrack_public_get_deal_url($currentDealId)) ?>" target="_blank">
+                                <?= htmlspecialcharsbx((string)$row['UF_DEAL_TITLE']) ?>
+                            </a>
+                        </div>
                     </td>
                     <td><?= number_format((float)$row['UF_DEAL_AMOUNT'], 2, '.', ' ') ?></td>
                     <td><?= sync_dealtimetrack_public_format_hours($row) ?></td>
-                    <td><?= sync_dealtimetrack_public_render_employee_totals($row) ?: '<span class="sync-dtt-muted">Нет списаний</span>' ?></td>
-                    <td><?= htmlspecialcharsbx(sync_dealtimetrack_public_format_stage($row)) ?></td>
-                    <td><?= sync_dealtimetrack_public_render_comments($row) ?: '<span class="sync-dtt-muted">Комментариев нет</span>' ?></td>
+                    <td><div class="sync-dtt-cell-scroll"><?= sync_dealtimetrack_public_render_employee_totals($row) ?: '<span class="sync-dtt-muted">Нет списаний</span>' ?></div></td>
+                    <td><div class="sync-dtt-cell-scroll"><?= htmlspecialcharsbx(sync_dealtimetrack_public_format_stage($row)) ?></div></td>
+                    <td><div class="sync-dtt-cell-scroll sync-dtt-cell-scroll--large"><?= sync_dealtimetrack_public_render_comments($row) ?: '<span class="sync-dtt-muted">Комментариев нет</span>' ?></div></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
